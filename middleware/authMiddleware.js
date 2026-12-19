@@ -8,14 +8,19 @@ const auth = async (req, res, next) => {
   }
 
   const token = header.split(' ')[1];
+  let payload;
   try {
-    const payload = jwt.verify(token, process.env.JWT_SECRET);
+    payload = jwt.verify(token, process.env.JWT_SECRET);
+  } catch {
+    return res.status(401).json({ error: 'Invalid token' });
+  }
+  try {
     const user = await User.findById(payload.id);
     if (!user) return res.status(401).json({ error: 'Invalid token' });
     req.user = user;
     next();
   } catch (err) {
-    return res.status(401).json({ error: 'Invalid token' });
+    next(err);
   }
 };
 

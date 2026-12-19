@@ -1,4 +1,3 @@
-require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
 const mongoose = require('mongoose');
@@ -14,13 +13,19 @@ app.use("/api/health", healthRoutes);
 app.use('/api/auth', authRoutes);
 app.use('/api/tasks', taskRoutes);
 
-// health route
-app.get('/api/health', (req, res) => res.json({ ok: true }));
-
-// error handler (basic)
 app.use((err, req, res, next) => {
-  console.error(err);
-  res.status(err.status || 500).json({ error: err.message || 'Server error' });
+  if (res.headersSent) return next(err);
+  if (err instanceof mongoose.Error.ValidationError) {
+    return res.status(400).json({ error: 'Invalid fields', fields: Object.keys(err.errors) });
+  }
+  if (err instanceof mongoose.Error.CastError) {
+    return res.status(400).json({ error: 'Invalid identifier' });
+  }
+  if (err.status >= 400 && err.status < 500) {
+    return res.status(err.status).json({ error: 'Invalid request' });
+  }
+  console.error('Request failed', err.name);
+  res.status(500).json({ error: 'Server error' });
 });
 
 module.exports = app;

@@ -3,8 +3,8 @@ const Task = require("../models/Task");
 // Create task
 exports.createTask = async (req, res, next) => {
   try {
-    const { title, description, dueDate, priority, status } = req.body;
-    if (!title) return res.status(400).json({ error: "Title is required" });
+    const { title, description, dueDate, priority, status } = req.body || {};
+    if (typeof title !== "string" || !title.trim()) return res.status(400).json({ error: "Title is required" });
 
     const task = await Task.create({
       user: req.user._id,
@@ -24,22 +24,15 @@ exports.createTask = async (req, res, next) => {
 exports.getTasks = async (req, res, next) => {
   try {
     const { order = "asc" } = req.query; // default asc
-    const isAsc = order === "asc";
+    if (order !== "asc" && order !== "desc") {
+      return res.status(400).json({ error: "Order must be asc or desc" });
+    }
 
     const tasks = await Task.aggregate([
       { $match: { user: req.user._id } },
-      {
-        $addFields: {
-          sortDate: {
-            $ifNull: [
-              "$dueDate",
-              isAsc ? new Date("9999-12-31") : new Date("0001-01-01")
-            ]
-          }
-        }
-      },
-      { $sort: { sortDate: isAsc ? 1 : -1 } },
-      { $project: { sortDate: 0 } }
+      { $addFields: { undated: { $eq: [{ $ifNull: ["$dueDate", null] }, null] } } },
+      { $sort: { undated: 1, dueDate: order === "asc" ? 1 : -1, _id: 1 } },
+      { $project: { undated: 0 } }
     ]);
 
     res.json(tasks);
@@ -54,6 +47,14 @@ exports.updateTask = async (req, res, next) => {
   try {
     const task = await Task.findOne({ _id: req.params.id, user: req.user._id });
     if (!task) return res.status(404).json({ error: "Task not found" });
+
+    if (!req.body || typeof req.body !== "object" || Array.isArray(req.body)) {
+      return res.status(400).json({ error: "Expected task fields" });
+    }
+    const { title } = req.body;
+    if (title !== undefined && (typeof title !== "string" || !title.trim())) {
+      return res.status(400).json({ error: "Title is required" });
+    }
 
     const updates = ["title", "description", "dueDate", "priority", "status"];
     updates.forEach((field) => {

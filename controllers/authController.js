@@ -4,8 +4,9 @@ const { signToken } = require("../utils/jwt");
 // signup
 exports.signup = async (req, res, next) => {
   try {
-    const { email, password } = req.body;
-    if (!email || !password || password.length < 6) {
+    const { email: input, password } = req.body || {};
+    const email = typeof input === 'string' ? input.trim().toLowerCase() : '';
+    if (!email || typeof password !== "string" || password.length < 6) {
       return res.status(400).json({ error: "Email and password (min 6 chars) required" });
     }
 
@@ -16,6 +17,7 @@ exports.signup = async (req, res, next) => {
     const token = signToken(user);
     res.status(201).json({ token, user: { id: user._id, email: user.email } });
   } catch (err) {
+    if (err.code === 11000) return res.status(409).json({ error: "Email already in use" });
     next(err);
   }
 };
@@ -23,8 +25,9 @@ exports.signup = async (req, res, next) => {
 // signin
 exports.signin = async (req, res, next) => {
   try {
-    const { email, password } = req.body;
-    if (!email || !password)
+    const { email: input, password } = req.body || {};
+    const email = typeof input === 'string' ? input.trim().toLowerCase() : '';
+    if (!email || typeof password !== "string" || !password)
       return res.status(400).json({ error: "Email and password required" });
 
     const user = await User.findOne({ email });
